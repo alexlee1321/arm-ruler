@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>量量機器人｜手臂角度測量</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#BDE8DA">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="量量機器人">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.png"><link rel="apple-touch-icon" href="icon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="home" class="screen on">
+  <div class="hero"><h1>量量機器人</h1><div id="hero"></div></div>
+  <div class="panel">
+    <p id="hello" class="hello"></p>
+    <div class="arms">
+      <button class="go" data-arm="L"><b>量左手</b><span></span></button>
+      <button class="go" data-arm="R"><b>量右手</b><span></span></button>
+    </div>
+    <section class="board" aria-label="這個月量過的日子"><h2></h2><div class="pegs"></div></section>
+    <nav class="row"><button data-go="log">進步紀錄</button><button data-go="help">怎麼量才準</button><button data-go="set">設定</button></nav>
+  </div>
+</main>
+
+<main id="cam" class="screen">
+  <video id="video" playsinline muted></video><canvas id="over"></canvas>
+  <header><button id="camX" class="ic" aria-label="離開">×</button><p id="say" role="status"></p><button id="flip" class="ic" aria-label="換鏡頭"><svg viewBox="0 0 24 24"><path d="M4 9a8 8 0 0 1 14-3l2 2M20 3v5h-5M20 15a8 8 0 0 1-14 3l-2-2M4 21v-5h5"/></svg></button></header>
+  <div id="mini"></div>
+  <footer><div class="dots" id="dots"></div><div class="num"><b id="deg">--</b><span id="degL"></span></div><button id="shot">現在就拍</button><canvas id="tape"></canvas></footer>
+  <div id="load"><div id="loadBot"></div><p id="loadT">量量正在準備…</p><div class="bar"><i id="loadB"></i></div><button id="loadX">回首頁</button></div>
+</main>
+
+<main id="result" class="screen page">
+  <h1 id="resT"></h1>
+  <div id="resBot"></div>
+  <div class="pair">
+    <figure class="bend"><canvas></canvas><figcaption><span>彎到</span><b></b></figcaption><button data-fix="bend">調整三個點</button></figure>
+    <figure class="straight"><canvas></canvas><figcaption><span>伸到</span><b></b></figcaption><button data-fix="straight">調整三個點</button></figure>
+  </div>
+  <p id="resN" class="note"></p>
+  <div class="row"><button id="again">再量一次</button><button id="pic">存照片</button><button id="save" class="main">存起來</button></div>
+</main>
+
+<main id="fix" class="screen page">
+  <h1>把三個點拖到手臂正中間</h1>
+  <p class="note">肩膀、手肘、手腕各一個點，拖動時會出現放大鏡。</p>
+  <div class="fixbox"><canvas id="fixC"></canvas></div>
+  <p class="fixn"><b id="fixD"></b></p>
+  <div class="row"><button id="fixR">還原</button><button id="fixOK" class="main">好了</button></div>
+</main>
+
+<main id="log" class="screen page">
+  <h1>進步紀錄</h1>
+  <div class="row seg" id="seg"><button data-arm="L">左手</button><button data-arm="R">右手</button></div>
+  <div id="sum" class="sum"></div>
+  <div class="chart"><canvas id="chart"></canvas></div>
+  <div id="list"></div>
+  <div class="row"><button id="share">存成圖片給醫生看</button><button id="out">匯出表格</button><button id="in">匯入表格</button></div>
+  <p class="note">紀錄只存在這台裝置。用 Safari 開的話，太久沒打開可能會被清掉，請把網頁「加入主畫面」使用，並偶爾匯出表格備份。</p>
+  <input id="file" type="file" accept=".csv,text/csv" hidden>
+  <div class="row"><button data-go="home" class="main">回首頁</button></div>
+</main>
+
+<main id="help" class="screen page">
+  <h1>怎麼量才準</h1>
+  <div id="helpBot"></div>
+  <ol>
+    <li><b>袖子捲到肩膀附近</b>，整隻手肘都要露出來。寬鬆袖子會差到十幾度。</li>
+    <li><b>平板立直，高度跟胸口差不多</b>，人站在大約兩公尺外，面對鏡頭。</li>
+    <li><b>手往旁邊抬平，手心朝天花板</b>，這樣手才會往上彎，不會往鏡頭方向彎。</li>
+    <li><b>慢慢彎到最多，停住；再慢慢伸到最直，停住。</b>量量會自己拍，也可以按「現在就拍」。</li>
+    <li><b>每次都在練完後、同一個位置量</b>，前後才能比較。</li>
+  </ol>
+  <p class="note"><b>會痛就停，不要硬撐。</b>角度會有幾度的誤差，相差 5° 以內當作沒有變化，看好幾次的趨勢才準。這是在家記錄用的工具，不能取代醫師或治療師的測量。</p>
+  <p class="note">照片和影像都在這台裝置上處理，不會上傳。</p>
+  <div class="row"><button data-go="home" class="main" id="helpOK">知道了</button></div>
+</main>
+
+<main id="set" class="screen page">
+  <h1>設定</h1>
+  <h2>每次量幾下</h2>
+  <div class="row seg" data-set="reps"><button data-v="1">1 下（快）</button><button data-v="3">3 下取中間值（較準）</button></div>
+  <h2>量量說話</h2>
+  <div class="row seg" data-set="voice"><button data-v="1">開</button><button data-v="0">關</button></div>
+  <div class="row"><button data-go="home" class="main">回首頁</button></div>
+</main>
+<div id="toast" role="status"></div>
+<script type="module" src="app.js"></script>
+</body></html>
