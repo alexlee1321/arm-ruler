@@ -17,6 +17,11 @@ const of = a => db.recs.filter(r => r.a === a);
 /* ---------- 聲音 ---------- */
 let ac = null;
 const wake = () => { try { ac ||= new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); } catch {} };
+// iPad 規定第一句話要在手指按下的當下說，所以先說一句無聲的，等鏡頭開好後才說得出聲音
+function primeVoice() {
+  if (!db.set.voice || !window.speechSynthesis) return;
+  try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; u.lang = 'zh-TW'; speechSynthesis.speak(u); } catch {}
+}
 function beep(...notes) {
   if (!ac || !db.set.voice) return;
   notes.forEach((f, i) => {
@@ -115,7 +120,7 @@ async function attach(s) {
 }
 
 async function startCam(arm) {
-  wake(); lastSay = '';
+  wake(); primeVoice(); lastSay = '';
   const id = ++run;
   M = { arm, mir: true, phase: 'ready', dir: arm === 'L' ? -1 : 1, reps: [], cur: {}, pool: [], okAt: null, med: [], fails: 0 };
   go('cam'); $('#cam').className = 'screen on';
