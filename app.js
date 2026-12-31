@@ -1,5 +1,6 @@
 import { median, dist, signedAngle, refine, Hold, compare, progress, stamp, toCSV, fromCSV, merge } from './core.js';
-import { robot, sticker } from './robot.js';
+import { robot, sticker, STICKERS } from './robot.js?v=2';
+import { firework, stopFx } from './fx.js?v=2';
 import { loadPose } from './pose.js';
 
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
@@ -21,6 +22,12 @@ const wake = () => { try { ac ||= new (window.AudioContext || window.webkitAudio
 function primeVoice() {
   if (!db.set.voice || !window.speechSynthesis) return;
   try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; u.lang = 'zh-TW'; speechSynthesis.speak(u); } catch {}
+}
+function boom() { // 煙火聲
+  if (!ac || !db.set.voice) return;
+  const t = ac.currentTime, n = ac.sampleRate * .9 | 0, b = ac.createBuffer(1, n, ac.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n) ** 3;
+  const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = b; f.type = 'lowpass'; f.frequency.setValueAtTime(1400, t); f.frequency.exponentialRampToValueAtTime(90, t + .8); g.gain.value = .5;
+  s.connect(f).connect(g).connect(ac.destination); s.start(t);
 }
 function beep(...notes) {
   if (!ac || !db.set.voice) return;
@@ -50,6 +57,7 @@ function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('o
 /* ---------- 換頁 ---------- */
 function go(id) {
   if (id !== 'cam') stopCam();
+  stopFx(); document.body.dataset.at = id;
   $$('.screen').forEach(s => s.classList.toggle('on', s.id === id));
   scrollTo(0, 0);
   ({ home: showHome, log: showLog, set: showSet }[id])?.();
@@ -61,33 +69,46 @@ $$('[data-go]').forEach(b => b.onclick = () => {
 });
 
 /* ---------- 首頁 ---------- */
-const hero = robot($('#hero'), { l: 128, r: 0 });
-robot($('#helpBot'), { l: 78, r: 0 });
-robot($('#resBot'), { l: 115, r: 115, lift: 12, look: 'happy' });
-const loadBot = robot($('#loadBot'));
-function swing(bot, side, a, b, ms) { // 畫面上的手臂慢慢轉過去
-  if (matchMedia('(prefers-reduced-motion:reduce)').matches) return bot.set(side, b);
+const DOWN = [10, -76]; // 手臂自然垂下
+const hero = robot($('#hero'), 'L'), helpBot = robot($('#helpBot'), 'L', { l: 78 }), resBot = robot($('#resBot'), 'L', { l: 112, r: 112, lift: 14, dial: false }), loadBot = robot($('#loadBot'), 'L', { dial: false });
+helpBot.set('R', ...DOWN);
+// 首頁的機甲重演上次的角度：彎到最多、伸到最直；還沒量過就示範動作。點一下換另一台
+let heroArm = 'L', heroRun = 0;
+function showHero(arm) {
+  heroArm = arm; const id = ++heroRun, side = arm, other = arm === 'L' ? 'R' : 'L', r = of(arm).at(-1), hi = Math.min(150, r ? r.b : 128), lo = Math.max(-10, r ? r.s : 0), ease = k => k * k * (3 - 2 * k), c = k => ease(Math.min(1, Math.max(0, k)));
+  hero.who(arm); hero.set(other, ...DOWN);
+  const T = $('#heroT'), put = (v, w) => { hero.set(side, v, 0); const s = r ? w : HAND[arm]; if (T.textContent !== s) T.textContent = s; };
+  if (matchMedia('(prefers-reduced-motion:reduce)').matches) return put(hi, r && `彎到 ${deg(r.b)}`);
   const t0 = performance.now();
-  (function f(t) { const k = Math.min(1, Math.max(0, (t - t0) / ms)), e = 1 - (1 - k) ** 3; bot.set(side, a + (b - a) * e); if (k < 1) requestAnimationFrame(f); })(t0);
+  (function f(t) {
+    if (id !== heroRun || !$('#home').classList.contains('on')) return;
+    const s = Math.max(0, (t - t0) / 1000) % 7.2, k = s < 3.6 ? c((s - .5) / 1.4) : 1 - c((s - 3.6) / 1.4);
+    put(lo + (hi - lo) * k, r && (s > 1 && s < 4.2 ? `彎到 ${deg(r.b)}` : `伸到 ${deg(r.s)}`)); requestAnimationFrame(f);
+  })(t0);
 }
+$('#heroB').onclick = () => showHero(heroArm === 'L' ? 'R' : 'L');
+const stickerNo = t => { const d = new Date(t); return (d.getDate() * 5 + d.getMonth()) % STICKERS; };
 const dayKey = t => stamp(t).slice(0, 10);
 function showHome() {
   for (const b of $$('.go')) {
     const r = of(b.dataset.arm).at(-1);
-    b.querySelector('span').textContent = r ? `上次 彎 ${deg(r.b)}　伸 ${deg(r.s)}` : '還沒量過';
+    b.querySelector('span').textContent = r ? `上次 彎\u00a0${deg(r.b)} 伸\u00a0${deg(r.s)}` : '還沒量過';
   }
   const now = new Date(), days = new Set(db.recs.map(r => dayKey(r.t))), y = now.getFullYear(), m = now.getMonth();
   const today = days.has(dayKey(now)), key = d => dayKey(new Date(y, m, d));
   $('#hello').textContent = today ? '今天的貼紙已經掛上去了！' : '練完了嗎？來掛今天的貼紙！';
   $('.board h2').textContent = `${m + 1} 月量過的日子`;
-  let h = '';
+  document.body.classList.toggle('dawn', today); // 今天量過，天就亮了
+  let h = '', got = 0;
   for (let d = 1, n = new Date(y, m + 1, 0).getDate(); d <= n; d++) {
-    const hit = days.has(key(d));
-    h += `<i class="${hit ? 'hit' : ''}${d === now.getDate() ? ' now' : ''}" title="${m + 1}/${d}">${hit ? sticker(d * 5 + m) : d}</i>`;
+    const hit = days.has(key(d)); got += hit;
+    h += `<i class="${hit ? 'hit' : ''}${d === now.getDate() ? ' now' : ''}" title="${m + 1}/${d}">${hit ? sticker(stickerNo(new Date(y, m, d))) : d}</i>`;
   }
-  $('.pegs').innerHTML = h;
-  swing(hero, 'L', 0, 128, 900);
+  $('.pegs').innerHTML = h + `<b>${got} 天</b>`;
+  const did = a => { const r = of(a).at(-1); return r && dayKey(r.t) === dayKey(now); };
+  showHero(did('L') && !did('R') ? 'R' : 'L');
 }
+const showDawn = () => document.body.classList.toggle('dawn', db.recs.some(r => dayKey(r.t) === dayKey(Date.now())));
 $$('.go').forEach(b => b.onclick = () => {
   if (!db.seen) { db.seen = 1; store(); next = b.dataset.arm; return go('help'); }
   startCam(b.dataset.arm);
@@ -95,7 +116,7 @@ $$('.go').forEach(b => b.onclick = () => {
 
 /* ---------- 相機 ---------- */
 const video = $('#video'), over = $('#over'), oc = over.getContext('2d'), tape = $('#tape'), tc = tape.getContext('2d');
-let P = null, stream = null, run = 0, lock = null, M = null, mini = robot($('#mini'));
+let P = null, stream = null, run = 0, lock = null, M = null, mini = robot($('#mini'), 'L', { dial: false });
 
 const camErr = e => ({
   NotAllowedError: '相機沒有開放。請到「設定 → Safari → 相機」選「允許」，再重新整理這一頁。',
@@ -123,6 +144,7 @@ async function startCam(arm) {
   wake(); primeVoice(); lastSay = '';
   const id = ++run;
   M = { arm, mir: true, phase: 'ready', dir: arm === 'L' ? -1 : 1, reps: [], cur: {}, pool: [], okAt: null, med: [], fails: 0 };
+  mini.who(arm); loadBot.who(arm); for (const s of ['L', 'R']) loadBot.set(s, 0);
   go('cam'); $('#cam').className = 'screen on';
   $('#load').classList.add('on'); $('#loadB').style.width = 0; $('#loadB').parentNode.style.visibility = '';
   $('#loadT').textContent = P ? '開啟相機…' : '量量正在準備，第一次要下載約 20 MB，之後就很快。';
@@ -327,7 +349,7 @@ function draw(p, a, prog, W, H, bad) {
   }
   $('#deg').textContent = a == null || M.phase === 'ready' ? '--' : deg(a);
   const side = (M.arm === 'L') === M.mir ? 'L' : 'R'; // 機器人舉和畫面同一邊的手
-  mini.set(side, Math.max(-10, Math.min(150, a ?? 0)), 0); mini.set(side === 'L' ? 'R' : 'L', 0, -62);
+  mini.set(side, Math.max(-10, Math.min(150, a ?? 0)), 0); mini.set(side === 'L' ? 'R' : 'L', ...DOWN);
   drawTape(a ?? 0, col);
 }
 function drawTape(a, col) {
@@ -349,7 +371,9 @@ function finish() {
   R = { arm: M.arm, mir: M.mir, n: M.reps.length, bend: pickRep('bend'), straight: pickRep('straight'), manual: 0 };
   beep(523, 659, 784, 1047); const a = HAND[M.arm];
   go('result'); say('', `量好了！${a}彎到${Math.round(R.bend.v)}度，伸到${Math.round(R.straight.v) < 0 ? '負' : ''}${Math.abs(Math.round(R.straight.v))}度。做得好！`, true);
-  showResult();
+  resBot.who(R.arm); showResult();
+  const land = innerWidth > innerHeight; // 放在機甲旁邊，不蓋住照片
+  (land ? [[.17, .34], [.06, .16], [.29, .14]] : [[.5, .2], [.16, .12], [.84, .14]]).forEach((p, i) => firework(p, i ? .17 : .28, null, i * .5, boom));
 }
 function showResult() {
   $('#resT').textContent = `${HAND[R.arm]}量好了！`;
@@ -382,6 +406,9 @@ $('#save').onclick = () => {
   if (!store()) return;
   navigator.storage?.persist?.().catch(() => {});
   toast('存好了，貼紙掛上去囉！'); beep(784, 1047); R = null; M = null; go('home');
+  const land = innerWidth > innerHeight, n = stickerNo(Date.now()); // 今天的貼紙變成煙火，放完天亮
+  document.body.classList.remove('dawn'); document.body.classList.add('party'); setTimeout(() => document.body.classList.remove('party'), 3900); setTimeout(showDawn, 4200);
+  firework(land ? [.74, .44] : [.5, .27], land ? .36 : .4, n, 0, boom); firework([.2, .2], .22, null, .7, boom); firework([.88, .18], .2, null, 1.2, boom);
 };
 async function give(blob, name) { // iPad 用分享選單，其他裝置直接下載
   const f = new File([blob], name, { type: blob.type });
@@ -435,31 +462,32 @@ function showLog() {
   $$('#seg button').forEach(b => { b.classList.toggle('on', b.dataset.arm === tab); b.setAttribute('aria-pressed', b.dataset.arm === tab); });
   const rs = of(tab);
   $('#sum').textContent = progText(tab) || (rs.length ? '再量一次就能比較前後變化。' : `${HAND[tab]}還沒有紀錄，回首頁量第一次吧。`);
-  const cv = $('#chart'), cx = cv.getContext('2d'), [w, h] = fit(cv, cx); chart(cx, w, h, tab);
   $('#list').innerHTML = rs.length ? '<div class="hd"><span>時間</span><span>彎到</span><span>伸到</span><span>範圍</span><span></span></div>' + [...rs].reverse().map(r =>
     `<div><span>${stamp(r.t).slice(5, 16).replace('-', '/')}</span><span>${deg(r.b)}</span><span>${deg(r.s)}</span><span>${deg(r.b - r.s)}</span><button data-del="${r.t}" aria-label="刪除這筆">×</button></div>`).join('') : '';
+  const cv = $('#chart'), cx = cv.getContext('2d'), [w, h] = fit(cv, cx); chart(cx, w, h, tab, DARK);
   for (const k of ['#share', '#out']) $(k).disabled = !db.recs.length;
 }
 $('#list').onclick = e => { const t = e.target.dataset?.del; if (t && confirm('刪除這筆紀錄？刪掉就找不回來了。')) { db.recs = db.recs.filter(r => !(r.t === +t && r.a === tab)); store(); showLog(); } };
 
 // 黃色帶子 ＝ 手臂活動的範圍，帶子越寬越好
-function chart(cx, w, h, arm) {
+const LIGHT = { ink: INK, grid: '#D5E6E0', b: RED, s: TEAL, dot: '#fff' }, DARK = { ink: '#FFF7E8', grid: 'rgba(190,196,255,.22)', b: '#FF7B5C', s: '#45D9EC', dot: '#12163F' }; // 存成圖片給醫生看時用白底
+function chart(cx, w, h, arm, C = LIGHT) {
   const rs = of(arm).slice(-60), l = 52, r = 74, t = 16, b = w < 560 ? 62 : 34, fs = Math.max(14, Math.min(20, w / 42));
   const top = Math.max(150, ...rs.map(x => x.b + 5)), bot = Math.min(0, ...rs.map(x => x.s - 5)), y = v => t + (top - v) / (top - bot) * (h - t - b);
   cx.font = `${fs}px LiangLiang,sans-serif`; cx.textBaseline = 'middle'; cx.textAlign = 'right';
-  for (let v = 0; v <= top; v += 30) { cx.strokeStyle = '#D5E6E0'; cx.lineWidth = v ? 1.5 : 3; cx.beginPath(); cx.moveTo(l, y(v)); cx.lineTo(w - r, y(v)); cx.stroke(); cx.fillStyle = INK; cx.fillText(v + '°', l - 8, y(v)); }
+  for (let v = 0; v <= top; v += 30) { cx.strokeStyle = C.grid; cx.lineWidth = v ? 1.5 : 3; cx.beginPath(); cx.moveTo(l, y(v)); cx.lineTo(w - r, y(v)); cx.stroke(); cx.fillStyle = C.ink; cx.fillText(v + '°', l - 8, y(v)); }
   if (!rs.length) return;
   const a = rs[0].t, z = rs.at(-1).t, x = i => rs.length === 1 ? (l + w - r) / 2 : l + 12 + (w - r - l - 24) * (z > a ? (rs[i].t - a) / (z - a) : 0);
   const path = k => rs.forEach((q, i) => cx[i ? 'lineTo' : 'moveTo'](x(i), y(q[k])));
   const other = of(arm === 'L' ? 'R' : 'L').at(-1);
-  if (other) { cx.setLineDash([7, 7]); cx.lineWidth = 2.5; for (const k of ['b', 's']) { cx.strokeStyle = k === 'b' ? RED : TEAL; cx.beginPath(); cx.moveTo(l, y(other[k])); cx.lineTo(w - r, y(other[k])); cx.stroke(); } cx.setLineDash([]); }
+  if (other) { cx.setLineDash([7, 7]); cx.lineWidth = 2.5; for (const k of ['b', 's']) { cx.strokeStyle = C[k]; cx.beginPath(); cx.moveTo(l, y(other[k])); cx.lineTo(w - r, y(other[k])); cx.stroke(); } cx.setLineDash([]); }
   if (rs.length > 1) { cx.beginPath(); path('b'); for (let i = rs.length - 1; i >= 0; i--) cx.lineTo(x(i), y(rs[i].s)); cx.closePath(); cx.fillStyle = TAPE; cx.globalAlpha = .55; cx.fill(); cx.globalAlpha = 1; }
   for (const k of ['b', 's']) {
-    const c = k === 'b' ? RED : TEAL; cx.strokeStyle = c; cx.lineWidth = 4; cx.lineJoin = 'round'; cx.beginPath(); path(k); cx.stroke();
-    rs.forEach((q, i) => { cx.beginPath(); cx.arc(x(i), y(q[k]), rs.length > 30 ? 4 : 6.5, 0, 7); cx.fillStyle = '#fff'; cx.fill(); cx.lineWidth = 3.5; cx.stroke(); });
+    const c = C[k]; cx.strokeStyle = c; cx.lineWidth = 4; cx.lineJoin = 'round'; cx.beginPath(); path(k); cx.stroke();
+    rs.forEach((q, i) => { cx.beginPath(); cx.arc(x(i), y(q[k]), rs.length > 30 ? 4 : 6.5, 0, 7); cx.fillStyle = C.dot; cx.fill(); cx.lineWidth = 3.5; cx.stroke(); });
     cx.fillStyle = c; cx.textAlign = 'left'; cx.fillText((k === 'b' ? '彎 ' : '伸 ') + deg(rs.at(-1)[k]), w - r + 4, y(rs.at(-1)[k]));
   }
-  cx.fillStyle = INK; const md = q => stamp(q).slice(5, 10).replace('-', '/'), dy = h - b + 20, one = md(a) === md(z);
+  cx.fillStyle = C.ink; const md = q => stamp(q).slice(5, 10).replace('-', '/'), dy = h - b + 20, one = md(a) === md(z);
   if (one) { cx.textAlign = 'center'; cx.fillText(md(a), (l + w - r) / 2, dy); }
   else { cx.textAlign = 'left'; cx.fillText(md(a), l, dy); cx.textAlign = 'right'; cx.fillText(md(z), w - r, dy); }
   if (other) { // 窄畫面放第二行，免得和日期疊在一起

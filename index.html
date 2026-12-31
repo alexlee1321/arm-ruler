@@ -5,22 +5,23 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>量量機器人｜手臂角度測量</title>
 <meta name="robots" content="noindex">
-<meta name="theme-color" content="#BDE8DA">
+<meta name="theme-color" content="#0C1030">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="量量機器人">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.png"><link rel="apple-touch-icon" href="icon.png">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=2">
 </head>
 <body>
 <main id="home" class="screen on">
-  <div class="hero"><h1>量量機器人</h1><div id="hero"></div></div>
+  <button class="hero" id="heroB" aria-label="換一台機器人"><div id="hero"></div><div class="stage"><span id="heroT"></span></div></button>
   <div class="panel">
+    <h1>量量<b>機器人</b></h1>
     <p id="hello" class="hello"></p>
     <div class="arms">
-      <button class="go" data-arm="L"><b>量左手</b><span></span></button>
-      <button class="go" data-arm="R"><b>量右手</b><span></span></button>
+      <button class="go" data-arm="L"><i></i><b>量左手</b><span></span></button>
+      <button class="go" data-arm="R"><i></i><b>量右手</b><span></span></button>
     </div>
     <section class="board" aria-label="這個月量過的日子"><h2></h2><div class="pegs"></div></section>
     <nav class="row"><button data-go="log">進步紀錄</button><button data-go="help">怎麼量才準</button><button data-go="set">設定</button></nav>
@@ -56,10 +57,11 @@
 
 <main id="log" class="screen page">
   <h1>進步紀錄</h1>
-  <div class="row seg" id="seg"><button data-arm="L">左手</button><button data-arm="R">右手</button></div>
-  <div id="sum" class="sum"></div>
-  <div class="chart"><canvas id="chart"></canvas></div>
-  <div id="list"></div>
+  <div class="cols"><div class="col">
+    <div class="row seg" id="seg"><button data-arm="L">左手</button><button data-arm="R">右手</button></div>
+    <div id="sum" class="sum"></div>
+    <div class="chart"><canvas id="chart"></canvas></div>
+  </div><div id="list"></div></div>
   <div class="row"><button id="share">存成圖片給醫生看</button><button id="out">匯出表格</button><button id="in">匯入表格</button></div>
   <p class="note">紀錄只存在這台裝置。用 Safari 開的話，太久沒打開可能會被清掉，請把網頁「加入主畫面」使用，並偶爾匯出表格備份。</p>
   <input id="file" type="file" accept=".csv,text/csv" hidden>
@@ -90,5 +92,5 @@
   <div class="row"><button data-go="home" class="main">回首頁</button></div>
 </main>
 <div id="toast" role="status"></div>
-<script type="module" src="app.js"></script>
+<script type="module" src="app.js?v=2"></script>
 </body></html>

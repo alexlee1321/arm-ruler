@@ -15,6 +15,7 @@
 
 - 每次量 1 下或 3 下（取中間值），有語音引導，也能手動拍
 - 左右手分開記錄，趨勢圖、前後比較、日曆貼紙
+- 左手配藍色機甲、右手配金角號，機甲的手肘會跟著你彎；量完有煙火，當天量過首頁就天亮
 - 匯出圖片給醫師看；表格（CSV）匯出與匯入，換裝置時可用
 - 紀錄存在瀏覽器裡，換裝置或清除網站資料就看不到，請偶爾匯出備份
 
@@ -29,10 +30,10 @@
 
 ## 檔案
 
-- `core.js` 角度計算與紀錄格式；`pose.js` 載入辨識模型；`app.js` 畫面流程；`robot.js` 機器人圖案
+- `core.js` 角度計算與紀錄格式；`pose.js` 載入辨識模型；`app.js` 畫面流程；`robot.js` 兩台機甲；`fx.js` 煙火；`art/` 機甲、背景和貼紙圖案
 - 測試：`node --test test/core.test.mjs`
 - 改了文字要重新產生字型：`python3 test/font.py 原字型.ttf`（jf open 粉圓 2.1，需要 fonttools 和 brotli）
 
 ## 授權
 
-動作辨識用 Google MediaPipe（Apache 2.0，見 `pose/NOTICE.md`）。字型由 jf open 粉圓裁字而來（SIL OFL 1.1，見 `font-LICENSE.txt`）。
+動作辨識用 Google MediaPipe（Apache 2.0，見 `pose/NOTICE.md`）。字型由 jf open 粉圓裁字而來（SIL OFL 1.1，見 `font-LICENSE.txt`）。`art/` 是本作者自己其他作品的素材。
